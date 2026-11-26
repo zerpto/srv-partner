@@ -1,0 +1,61 @@
+# The manifest of the partner extension, the only copy.
+# Served by the backend at GET /manifest.yaml (service/src/http/manifest.rs, which compiles this file
+# in). Only `remote` is filled, when the request is served: with EXTENSION_URL plus
+# /mf/mf-manifest.json. Everything else is written out here. `version` is set by scripts/version.py
+# with the rest of the repository's version, and `expose` and `shared` follow SHARED_DEPENDENCIES in
+# @zerpto/ui (web.ui/src/federation.js).
+# Shape and checks: srv.iam/service/src/extensions/manifest.rs and manifest_check.rs.
+# `partner` is first-party and not a core extension (`CORE_KEYS` in IAM): it is registered with
+# this address and approved once, and each company can then enable or disable it. Nothing
+# registers it yet. The menu routes start with `route` in federation/extension.json: keep the two
+# the same.
+key: partner
+name: Partners
+description: Customers you sell to and vendors you buy from.
+version: "0.1.0"
+core_api: "^1"
+requires:
+  services: []
+  grpc: []
+  topics: []
+  permissions: []
+backend:
+  publishes: []
+  # `partner.{resource}.{action}`; keep in step with remote/permissions.ts. The operations are in
+  # contract.openapi/specs/services/partner.yaml (listCustomers, getCustomer, ... restoreVendor, and the
+  # partner categories). The spec names the keys of categories, restore, credit limits and bank accounts; the plans are
+  # undecided: `free` is the template's placeholder.
+  permissions:
+    - { key: "customers.read", kind: read, minimum_plan: free, description: "View customers." }
+    - { key: "customers.manage", kind: write, minimum_plan: free, description: "Create, change, archive and restore customers." }
+    - { key: "vendors.read", kind: read, minimum_plan: free, description: "View vendors." }
+    - { key: "vendors.manage", kind: write, minimum_plan: free, description: "Create, change, archive and restore vendors." }
+    - { key: "categories.read", kind: read, minimum_plan: free, description: "View partner categories." }
+    - { key: "categories.manage", kind: write, minimum_plan: free, description: "Create, rename and delete partner categories." }
+    - { key: "credit-limits.manage", kind: write, minimum_plan: free, description: "Set and change the credit limit of customers and vendors." }
+    - { key: "bank-accounts.manage", kind: write, minimum_plan: free, description: "Add, change and remove the bank accounts of vendors." }
+frontend:
+  mode: module-federation
+  remote: ${remote}
+  expose: ./Routes
+  shared: {"react": "^19.2.0", "react/jsx-runtime": "^19.2.0", "react/jsx-dev-runtime": "^19.2.0", "react-dom": "^19.2.0", "react-dom/client": "^19.2.0", "@headlessui/react": "^2.2.0", "@zerpto/ui": "^0.1.0"}
+  menu:
+    # One of: sales, purchases, inventory, accounting, tax-assets, catalog. Customers are the
+    # sell side and vendors the buy side, so each entry sits in its own group.
+    - key: customers
+      group: sales
+      order: 10
+      # An icon name in web.app/src/components/app/menu-icons.ts.
+      icon: user-group
+      label: { en: Customers, id: Pelanggan }
+      route: /partner/customers
+      create_route: /partner/customers/new
+      permission: customers.read
+    - key: vendors
+      group: purchases
+      order: 10
+      icon: building-storefront
+      label: { en: Vendors, id: Vendor }
+      route: /partner/vendors
+      create_route: /partner/vendors/new
+      permission: vendors.read
