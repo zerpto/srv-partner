@@ -20,10 +20,10 @@ ROOT = Path(__file__).resolve().parent.parent
 PLACES = [
     ("federation/package.json", r'^(  "version": ")([^"]+)'),
     ("manifest.yaml", r'^(version: ")([^"]+)'),
-    ("service/Cargo.toml", r'^(\[package\]\nname = "zerpto_partner"\nversion = ")([^"]+)'),
+    ("service/Cargo.toml", r'^(\[package\]\nname = "zerpto-partner"\nversion = ")([^"]+)'),
     ("service/migration/Cargo.toml", r'^(\[package\]\nname = "migration"\nversion = ")([^"]+)'),
     # The lockfile records the version of the repository's own crates; `--locked` builds need it.
-    ("service/Cargo.lock", r'^(name = "zerpto_partner"\nversion = ")([^"]+)'),
+    ("service/Cargo.lock", r'^(name = "zerpto-partner"\nversion = ")([^"]+)'),
     ("service/Cargo.lock", r'^(name = "migration"\nversion = ")([^"]+)'),
 ]
 
