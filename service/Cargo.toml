@@ -16,8 +16,8 @@ zerpto-core = { git = "https://github.com/zerpto/srv-core", tag = "v0.1.1" }
 # The gRPC contracts (client and server code). Partner serves `partner`, asks `invoicing` before it
 # archives a partner and `reference-data` to check an address.
 # Local path while contracts are unstable; switch back to the git tag when stable:
-#   zerpto-proto = { git = "https://github.com/zerpto/contract-proto", tag = "v0.1.2", features = [...] }
-zerpto-proto = { path = "../../contract.proto/crate", features = ["partner", "invoicing", "reference-data"] }
+  zerpto-proto = { git = "https://github.com/zerpto/contract-proto", tag = "v0.1.3", features = ["partner", "invoicing", "reference-data"] }
+# zerpto-proto = { path = "../../contract.proto/crate", features = ["partner", "invoicing", "reference-data"] }
 # zerpto-core pins the Loco version: keep `version` on the same minor as core's.
 # Loco's default features include `db-sqlite` (and mailer, compression); they
 # are listed out here without them so SQLite is never compiled. `db-postgres`
