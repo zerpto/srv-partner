@@ -20,28 +20,30 @@ make build-prod    # release build (fat LTO, size): zerpto/partner:<version> (sc
 make help          # the targets and variables
 ```
 
-While the contracts and `web.ui` are unstable, `service/Cargo.toml` has `zerpto-proto` as a local path
-(`../../contract.proto/crate`) and `federation/package.json` has `@zerpto/ui` as `link:../../web.ui`, so the two targets
-get them differently (temporary; see the Dockerfile header):
+The manifests decide where the shared code comes from; there are no build flags for it:
 
-- `build-dev` passes the checkouts as named build contexts: `contract.proto` (`CONTRACT_PROTO_DIR`, default
-  `../contract.proto`) and `web.ui` (`WEB_UI_DIR`, default `../web.ui`; only its `package.json` and `src/` are used).
-  `service/Cargo.lock` and `federation/pnpm-lock.yaml` must have the local sources (the image builds with `--locked`
-  and `--frozen-lockfile`): after the contracts' crate version or dependencies change, run `cargo update --workspace`
-  in `service/`, and `pnpm install` in `federation/` for the UI.
-- `build-prod` needs no local checkout. With `PROTO_SOURCE=git` the build rewrites the dependency to the GitHub tag
-  `PROTO_TAG` (default: the tag in the commented git line of `service/Cargo.toml`, now `v0.1.2`) with
-  `scripts/proto-git.sh`, which keeps every other locked package (the build fails if anything but `zerpto-proto` would
-  change). **`v0.1.2` is too old for this service** (no `GetCustomerResponse.customer`, no invoicing
-  `OpenDocuments`): cut a newer `contract.proto` tag and pass it as `PROTO_TAG`, or update the commented line. The
-  image is tagged with the repository version (`scripts/version.py`); override it with `IMAGE_TAG`.
-- `build-prod` also takes `@zerpto/ui` from GitHub: `UI_SOURCE=git` and `UI_TAG` (default `v0.1.1`) make
-  `scripts/ui-git.sh` rewrite the dependency and run `pnpm install --lockfile-only` for it. That tag must be pushed to
-  the `web-ui` repository and contain the document page kit (`DocumentPage`, `FlowBar`), otherwise the build fails;
-  tag `web.ui` first.
+| | `service/Cargo.toml` (`zerpto-proto`) | `federation/package.json` (`@zerpto/ui`) |
+| --- | --- | --- |
+| Local development | `path = "../../contract.proto/crate"` | `"link:../../web.ui"` |
+| Release / production | `git = ".../contract-proto", tag = "vX.Y.Z"` | `"git+https://github.com/zerpto/web-ui.git#semver:~0.1.0"` |
 
-The release workflow does not set `PROTO_SOURCE=git` yet, so its image build fails while the dependency is a local path.
-The CI workflow does not check `contract.proto` out either, so its clippy and test jobs fail for the same reason.
+- `make build-dev` passes the checkouts as the named build contexts `contract.proto` and `web.ui` (`CONTRACT_PROTO_DIR`,
+  `WEB_UI_DIR`; defaults `../contract.proto`, `../web.ui`), without LTO. With git manifests it works too (the contexts
+  are unused).
+- `make build-prod` passes no context and builds with LTO, tagged with the repository version (`scripts/version.py`,
+  override with `IMAGE_TAG`). It stops with a message if a manifest still has the path or the link. The git tag must
+  exist on GitHub and carry what the service uses (`GetCustomerResponse.customer`, invoicing's `OpenDocuments`,
+  `Vendor.credit_limit`: `v0.1.3` lacks the last; the `web-ui` tag needs the document page kit). The release workflow
+  does the same, so **the manifests checked in for a release must be the git ones**.
+- The image builds with `--locked` and `--frozen-lockfile`, so after flipping a manifest, refresh the lockfiles:
+  `cargo update --workspace` in `service/` and `pnpm install` in `federation/` (the link and the git dependency each
+  have their own lockfile entry). Commit both lockfiles with the manifests.
+
+To switch: (1) edit the `zerpto-proto` line in `service/Cargo.toml` (the other form is the commented line there) and the
+`@zerpto/ui` line in `federation/package.json`; (2) run `cargo update --workspace` in `service/` and `pnpm install` in
+`federation/`; (3) `make build-dev` or `make build-prod`.
+
+The CI workflow does not check `contract.proto` out, so its clippy and test jobs fail while `zerpto-proto` is a path.
 
 The packages are private, so log in to the registry once (`docker login ghcr.io` with a token that can read packages).
 To build on local bases instead, build them from `infra.container` (`docker buildx bake`, tagged `:dev`) and pass
@@ -65,8 +67,7 @@ copy them to a new service and change those.
 Downloads and compiled Rust dependencies are kept in BuildKit caches shared with the other services on the same
 builder, so only what changed is fetched and compiled.
 
-Cargo downloads `srv-core` at the tag in `service/Cargo.toml`; `zerpto-proto` and
-`web-ui` come as described above. For private repositories, pass
+Cargo downloads `srv-core` at the tag in `service/Cargo.toml`; `zerpto-proto` and `@zerpto/ui` come as described above. For private repositories, pass
 `--secret id=GIT_AUTH_TOKEN`. The build uses `--locked` and `--frozen-lockfile`, so commit `service/Cargo.lock` and
 `federation/pnpm-lock.yaml` up to date. It serves HTTP on 4005, gRPC on 5005 and the frontend on 3005. Postgres, Redis
 and NATS run outside the container. Settings come from environment variables; those without a default are in

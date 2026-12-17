@@ -85,10 +85,12 @@ The contract between host and extension (props, shared libraries, CSS scoping) i
 
 ## Set up and run
 
-Needs Node 22.12 or later and pnpm. `@zerpto/ui` is linked from `../../web.ui` (the document kit is
-not in a released tag yet), so `web.ui` must sit next to this repository and have its own
-`pnpm install`. The Docker build cannot reach that path: point `package.json` back at a `web-ui` tag
-that has the kit before building an image.
+Needs Node 22.12 or later and pnpm. `@zerpto/ui` is either the local folder
+(`"link:../../web.ui"`, local development) or GitHub (`"git+https://github.com/zerpto/web-ui.git#semver:~0.1.0"`,
+release). Switching means editing that line in `package.json` and running `pnpm install`. The git form needs access to
+the private repository (a git credential or token that can read it); the Docker build gets it with the
+`GIT_AUTH_TOKEN` secret, like `zerpto-core`. The tag must contain the document kit and the shared components
+the screens use.
 
 ```bash
 pnpm install

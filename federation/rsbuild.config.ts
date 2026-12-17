@@ -31,8 +31,8 @@ export default defineConfig({
     entry: { index: standalone ? "./remote/standalone/index.ts" : "./remote/hosted.ts" },
     tsconfigPath: "./tsconfig.remote.json",
   },
-  // The linked @zerpto/ui sources are outside this directory, so what they import is resolved from
-  // here (the Docker build has no web.ui/node_modules). Its optional peers are listed too.
+  // @zerpto/ui must use this app's copies of what it imports (one React, one Headless UI). Its
+  // optional peers are listed too.
   resolve: {
     dedupe: [
       "react",
