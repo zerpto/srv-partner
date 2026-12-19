@@ -154,6 +154,7 @@ What this service needs from other services.
 | Customer view page (`../federation`), Documents card | Fulfillment | REST through the host, read only: `GET /v1/sales/deliveries?customer_id=` (needs `fulfillment.sales.read`) | The deliveries to the customer | Wired (federated screens), as above. **Deploy the fulfillment with the `customer_id` filter first** (and run its `deliveries:backfill_customer_id` task): an older one ignores the parameter and would list every customer's deliveries |
 | Customer and vendor view pages (`../federation`), Documents card | Invoicing | REST through the host, read only: `GET /v1/ar/invoices?customer_id=` (needs `invoicing.ar.read`), `GET /v1/ap/invoices?vendor_id=` (needs `invoicing.ap.read`) | The invoices or bills of the partner and what is still to be paid | Wired (federated screens), as above |
 | Customer and vendor view pages (`../federation`), Documents card | Payment | REST through the host, read only: `GET /v1/ar/payments?customer_id=` (needs `payment.ar.read`), `GET /v1/ap/payments?vendor_id=` (needs `payment.ap.read`) | The payments from the customer or to the vendor | Wired (federated screens), as above |
+| Enabling the extension for a tenant (default categories) | IAM | Event `zerpto.iam.extension.enabled` on stream `IAM`, durable `partner-extension-enabled` (`src/events/`, through `zerpto-core`'s consumer; `EVENTS_ENABLED`, `NATS_URL`) | Seed the default partner categories when `data.extension_key` is `@zerpto/partner` (any cause: `enabled`, `dependency`, `tenant_created`) | Wired here; off until `EVENTS_ENABLED=true`. Needs IAM to publish the event (the schema is in `contract.event`) and `partner` to be registered there. Tenants that used partner before: run `categories:seed` by hand |
 | `withholding_tax_rate_id` on vendors | Tax | Not agreed here | Withholding tax rate picker | **Not built**: the screens leave the field out, and a saved id is not changed |
 | All writes | NATS (via `zerpto-core`) | Outbox and relay (`EVENTS_ENABLED`, `NATS_URL`) | Publish `customer.*` and `vendor.*` events on stream `PARTNER` | Wired; off by default in development |
 | `logo_url` on partners, and the logo and vendor attachment endpoints (including `PATCH .../attachments/{attachment_id}`, which re-files a saved file, in `contract.openapi` but not built) | Relay (file service) | Not agreed in `contract.proto` here | Store and link the files | **Not built**: `logo_url` is `null` and the endpoints do not exist |
@@ -185,6 +186,8 @@ src/models/partner_contacts/                           a partner's contacts
 src/models/partner_bank_accounts/                      a vendor's bank accounts
 src/models/address/                                    the stored address and reference-data's answer
 src/events/                                            partner events: data, publish (outbox), subjects
+src/data/                                              the default category names
+src/tasks/                                             `categories:seed`
 src/grpc/{customers,vendors}/                          the servers (GetX and BatchGetX)
 src/grpc/regions/, src/grpc/open_documents/            the clients (reference-data, invoicing)
 src/http/v1/{controllers,requests,response}/           the REST layer; controllers/partners/ is shared by both kinds
@@ -208,6 +211,32 @@ the schemas in `contract.event/events/partner/`; ids are plain UUIDs and `tax_id
 
 `EVENTS_ENABLED` stays config-driven (`false` in development, `true` in production); the relay in `zerpto-core`
 publishes the outbox rows.
+
+## Events consumed
+
+| Subject | Durable | What it does |
+| --- | --- | --- |
+| `zerpto.iam.extension.enabled` (stream `IAM`) | `partner-extension-enabled` | When `data.extension_key` is `@zerpto/partner` (the registry key: owner `zerpto`, `key: partner` in `manifest.yaml`), seeds the default partner categories for the envelope's `tenant_id`. Other keys, other event types and unknown fields are ignored; every cause (`enabled`, `dependency`, `tenant_created`) seeds |
+
+The seed names are **fixed English text**, never translated or localized:
+
+- customer: Retail, Wholesale/Distributor, Corporate, Government, Individual
+- vendor: Goods for resale, Raw materials, Packaging, Logistics, Office & supplies, Utilities, Professional services,
+  Equipment & maintenance
+
+Delivery is at-least-once, so the seed is safe to repeat: the marker table `partner_seeds` (unique on `tenant_id` and
+`name = 'categories'`) is written in the same transaction as the categories. If the marker exists nothing happens, so a
+category the tenant deleted or renamed is never brought back. A category the tenant already has (same kind and name,
+ignoring case) is skipped and the rest is added.
+
+IAM sends nothing for tenants that were using partner already. Seed them by hand (needs only the database):
+
+```sh
+cargo loco task categories:seed tenant_id:<uuid>   # one tenant
+cargo loco task categories:seed all:true           # every tenant with a business partner or a category
+```
+
+It uses the same marker, so running it again is harmless, and it logs how many tenants it seeded and skipped.
 
 ## gRPC served
 
@@ -234,6 +263,7 @@ stand-ins for IAM (`18804`), reference-data (`18805`) and invoicing (`18806`) in
 | --- | --- |
 | `tests/models/business_partners/` | code unique per tenant and kind, tenant and kind isolation, batch lookup, archive and restore transitions, the events recorded in the outbox (created, updated with `changed_fields`, child changes without account details, archived, restored with `actor_id`, never updated for archiving) |
 | `tests/requests/partners/` | every endpoint for both kinds: create and get, defaults, validation (NPWP, email, terms, address), idempotency, list (filters, search, sort, paging), `PATCH` (partial, `null` clears, address replaced, status ignored), archive (no-op twice, blocked by open documents `409`, fails closed `503`), restore, categories (CRUD, kind match, in use), credit limit permission, contacts and bank accounts (add, change, remove, primary, order, limits, permission, idempotency), the vendor and customer fields, permissions and tenant isolation, kinds do not mix, `401` without a token |
+| `tests/events/` | the `extension.enabled` handler: seeds once for every cause, a second delivery does nothing, other extension keys and event types are ignored, a same-name category is skipped, a deleted seeded category is not recreated, the subscription's stream, subject and durable |
 | `tests/grpc/{customers,vendors}/` | `Get*` statuses, batch (details, archived, not found, wrong kind, dedupe, limit of 100) |
 | `tests/config/` | `config/production.yaml` is complete |
 

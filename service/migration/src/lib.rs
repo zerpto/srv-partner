@@ -5,6 +5,7 @@ pub use sea_orm_migration::prelude::*;
 mod m20261206_000001_business_partners;
 mod m20261211_000001_partner_details;
 mod m20261212_000001_partner_actors;
+mod m20261219_000001_partner_seeds;
 
 pub struct Migrator;
 
@@ -17,6 +18,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261206_000001_business_partners::Migration),
             Box::new(m20261211_000001_partner_details::Migration),
             Box::new(m20261212_000001_partner_actors::Migration),
+            Box::new(m20261219_000001_partner_seeds::Migration),
             // inject-above (do not remove this comment)
         ]
     }
