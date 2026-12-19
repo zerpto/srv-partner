@@ -11,9 +11,10 @@ use crate::models::{
     partner_categories::SeedOutcome,
 };
 
-/// `cargo loco task categories:seed tenant_id:<uuid>` or `... all:true` gives the default partner
-/// categories to tenants that were already using partner before the seed existed (IAM sends
-/// nothing for them).
+/// Seeds the default partner categories for tenants that used partner before the seed existed.
+///
+/// Run `cargo loco task categories:seed tenant_id:<uuid>` or `... all:true`. IAM sends no event
+/// for these tenants.
 ///
 /// `all:true` takes every tenant with any business partner or category. Safe to run again: the
 /// `partner_seeds` marker makes a tenant that was seeded before a no-op, and it never brings back
