@@ -7,6 +7,8 @@ import {
   DocCard,
   type EditableColumn,
   EditableTable,
+  PhoneField,
+  type PhoneCountry,
   SelectField,
   SwitchField,
   TextField,
@@ -22,6 +24,7 @@ import {
   type PartyErrors,
   type PartyValues,
 } from "../../lib/partner-form";
+import { phoneParts } from "../../lib/phone";
 import { AddressFields } from "../address-fields";
 
 export type CardProps = {
@@ -30,6 +33,9 @@ export type CardProps = {
   /** Changes some fields; their server errors are dropped. */
   set: (patch: Partial<PartyValues>) => void;
 };
+
+/** The cards with a phone field. `countries` is empty while they load (or cannot be read). */
+type PhoneCardProps = CardProps & { countries: PhoneCountry[] };
 
 /** What the API accepts of each. */
 const MAX_CONTACTS = 50;
@@ -45,13 +51,14 @@ export function CompanyCard({
   values,
   errors,
   set,
+  countries,
   categories,
   categoryUnavailable,
   taxIdOwner,
   codeOwner,
   logo,
   children,
-}: CardProps & {
+}: PhoneCardProps & {
   kind: PartnerKind;
   categories: ComboOption[];
   /** The category list cannot be read: the saved one stays. */
@@ -69,6 +76,7 @@ export function CompanyCard({
   const { t: messages } = useHost();
   const tp = messages.partner;
   const tf = messages.form;
+  const phone = phoneParts(values, countries);
 
   return (
     <DocCard title={messages.detail.company}>
@@ -112,12 +120,14 @@ export function CompanyCard({
             value={values.email}
             onChange={(event) => set({ email: event.target.value })}
           />
-          <TextField
+          <PhoneField
             label={tp.phone}
-            type="tel"
+            countries={countries}
+            country={phone.country}
+            onCountryChange={(phoneCountry) => set({ phoneCountry, phone: phone.number })}
             error={errors.phone}
-            value={values.phone}
-            onChange={(event) => set({ phone: event.target.value })}
+            value={phone.number}
+            onChange={(event) => set({ phoneCountry: phone.country, phone: event.target.value })}
           />
           <TextField
             label={tf.website}
@@ -206,7 +216,13 @@ function without<Row extends { primary: boolean }>(rows: Row[], index: number): 
     : rest;
 }
 
-export function ContactsCard({ kind, values, errors, set }: CardProps & { kind: PartnerKind }) {
+export function ContactsCard({
+  kind,
+  values,
+  errors,
+  set,
+  countries,
+}: PhoneCardProps & { kind: PartnerKind }) {
   const { t: messages } = useHost();
   const tp = messages.partner;
   const tf = messages.form;
@@ -215,11 +231,7 @@ export function ContactsCard({ kind, values, errors, set }: CardProps & { kind: 
   const change = (uid: string, patch: Partial<ContactRow>) =>
     set({ contacts: rows.map((row) => (row.uid === uid ? { ...row, ...patch } : row)) });
 
-  const text = (
-    key: "name" | "email" | "phone",
-    header: string,
-    row: ContactRow,
-  ): React.ReactNode => (
+  const text = (key: "name" | "email", header: string, row: ContactRow): React.ReactNode => (
     <TextField
       seamless
       label={header}
@@ -260,8 +272,26 @@ export function ContactsCard({ kind, values, errors, set }: CardProps & { kind: 
     {
       id: "phone",
       header: tp.phone,
-      className: "w-44",
-      cell: ({ row }) => text("phone", tp.phone, row),
+      className: "w-56",
+      cell: ({ row }) => {
+        const phone = phoneParts(row, countries);
+        return (
+          <PhoneField
+            compact
+            label={tp.phone}
+            countries={countries}
+            country={phone.country}
+            onCountryChange={(phoneCountry) =>
+              change(row.uid, { phoneCountry, phone: phone.number })
+            }
+            error={errors[`contacts.${row.uid}.phone`]}
+            value={phone.number}
+            onChange={(event) =>
+              change(row.uid, { phoneCountry: phone.country, phone: event.target.value })
+            }
+          />
+        );
+      },
     },
     {
       id: "primary",
@@ -291,7 +321,7 @@ export function ContactsCard({ kind, values, errors, set }: CardProps & { kind: 
         rows={rows}
         rowKey={(row) => row.uid}
         minRows={0}
-        minWidth="44rem"
+        minWidth="54rem"
         frozenWidth="12rem"
         onAddRow={
           full
@@ -307,6 +337,7 @@ export function ContactsCard({ kind, values, errors, set }: CardProps & { kind: 
                       role: CONTACT_ROLES[kind][0],
                       email: "",
                       phone: "",
+                      phoneCountry: "",
                       primary: rows.length === 0,
                     },
                   ],

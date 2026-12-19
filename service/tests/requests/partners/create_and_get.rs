@@ -24,7 +24,7 @@ async fn a_partner_is_created_and_read_back() {
                     "code": " X-0042 ",
                     "name": "PT Sumber Makmur Abadi",
                     "email": " Finance@SumberMakmur.co.id ",
-                    "phone": "+62 22 4231 8800",
+                    "phone": "+622242318800",
                     "tax_id": NPWP,
                     "address": {
                         "region_id": format!("reg-{DISTRICT}"),
@@ -44,7 +44,7 @@ async fn a_partner_is_created_and_read_back() {
             assert_eq!(partner["code"], "X-0042");
             assert_eq!(partner["name"], "PT Sumber Makmur Abadi");
             assert_eq!(partner["email"], "finance@sumbermakmur.co.id");
-            assert_eq!(partner["phone"], "+62 22 4231 8800");
+            assert_eq!(partner["phone"], "+622242318800");
             assert_eq!(partner["tax_id"], NPWP);
             assert_eq!(partner["payment_terms_days"], 45);
             assert_eq!(partner["status"], "active");

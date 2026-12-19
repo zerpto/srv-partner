@@ -17,3 +17,4 @@ pub mod partner_bank_accounts;
 pub mod partner_categories;
 pub mod partner_contacts;
 pub mod partner_seeds;
+pub mod phone_number;

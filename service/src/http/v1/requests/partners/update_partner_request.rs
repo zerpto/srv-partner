@@ -10,6 +10,7 @@ use super::{
     check_nullable_credit_limit::check_nullable_credit_limit,
     check_nullable_email::check_nullable_email,
     check_nullable_lead_time_days::check_nullable_lead_time_days,
+    check_nullable_phone::check_nullable_phone,
     check_nullable_salesperson_id::check_nullable_salesperson_id,
     check_nullable_tax_id::check_nullable_tax_id,
     check_nullable_tax_rate_id::check_nullable_tax_rate_id, clean_nullable::clean_nullable,
@@ -56,6 +57,7 @@ pub struct UpdatePartnerRequest {
     #[serde(default)]
     #[ts(optional, type = "string | null")]
     pub email: Nullable<String>,
+    #[validate(custom(function = "check_nullable_phone"))]
     #[serde(default)]
     #[ts(optional, type = "string | null")]
     pub phone: Nullable<String>,

@@ -5,7 +5,7 @@ use zerpto_core::helpers::{non_blank, parse_amount};
 
 use super::{
     check_account_id::check_account_id, check_category_id::check_category_id,
-    check_credit_limit::check_credit_limit, check_email::check_email,
+    check_credit_limit::check_credit_limit, check_email::check_email, check_phone::check_phone,
     check_salesperson_id::check_salesperson_id, check_tax_id::check_tax_id,
     check_tax_rate_id::check_tax_rate_id, parse_optional_id::parse_optional_id, BankAccountRequest,
     ContactRequest,
@@ -36,6 +36,7 @@ pub struct CreatePartnerRequest {
     #[validate(custom(function = "check_email"))]
     #[serde(default)]
     pub email: Option<String>,
+    #[validate(custom(function = "check_phone"))]
     #[serde(default)]
     pub phone: Option<String>,
     /// NPWP.

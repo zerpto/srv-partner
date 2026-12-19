@@ -1,3 +1,4 @@
+import type { PhoneCountry } from "@zerpto/ui";
 import type { EntryApi } from "../api/client";
 import type { ApiError } from "../api/result";
 import type { PartnerContactInput, VendorBankAccountInput } from "../api/types";
@@ -148,12 +149,13 @@ export function syncContacts(
   keys: Map<string, string>,
   current: ContactRow[],
   before: ContactRow[],
+  countries: PhoneCountry[],
 ) {
   return syncRows<ContactRow, PartnerContactInput>(
     {
       name: "contacts",
       api,
-      toInput: contactInput,
+      toInput: (row) => contactInput(row, countries),
       labelOf: (row) => row.name.trim(),
       fields: CONTACT_FIELDS,
       keys,

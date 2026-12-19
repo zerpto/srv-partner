@@ -4,7 +4,7 @@ use validator::Validate;
 use zerpto_core::helpers::non_blank;
 
 use super::{
-    check_contact_role::check_contact_role, check_email::check_email,
+    check_contact_role::check_contact_role, check_email::check_email, check_phone::check_phone,
     check_required_text::check_required_text,
 };
 use crate::models::partner_contacts::{ContactInput, ContactRole};
@@ -22,6 +22,7 @@ pub struct ContactRequest {
     #[validate(custom(function = "check_email"))]
     #[serde(default)]
     pub email: Option<String>,
+    #[validate(custom(function = "check_phone"))]
     #[serde(default)]
     pub phone: Option<String>,
     #[serde(default)]

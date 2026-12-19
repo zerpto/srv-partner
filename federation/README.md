@@ -38,6 +38,13 @@ only the rest. Setting a credit limit needs `partner.credit-limits.manage`, bank
 `partner.bank-accounts.manage`, categories need `partner.categories.read`. A new record is offered
 the next `CUS-0001` / `VND-0001` code.
 
+Phone numbers are typed with the shared `PhoneField` (country code picker, number): the main phone in the company
+card, and a compact one per contact row. The countries come from reference-data (`calling_code`), Indonesia first, and
+the default country of an empty phone is Indonesia. The form sends E.164 (`+` and the digits, `lib/phone.ts`) or `null`.
+A saved number is split by its longest calling code; one that cannot be matched (an old local number) is shown as saved
+and is not checked or sent unless it is edited. If the countries cannot be read, the number can still be typed but
+the form asks for a country code and sends nothing without one.
+
 The forms and the vendor list also read other services, through the host's `apiFetch`: regions
 (reference-data), users and the base currency (IAM) and accounts (accounting). A list that cannot be
 read never blocks saving or changes a saved value. See "Service dependencies" in
