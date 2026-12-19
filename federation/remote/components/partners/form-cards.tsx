@@ -277,7 +277,7 @@ export function ContactsCard({
         const phone = phoneParts(row, countries);
         return (
           <PhoneField
-            compact
+            seamless
             label={tp.phone}
             countries={countries}
             country={phone.country}
