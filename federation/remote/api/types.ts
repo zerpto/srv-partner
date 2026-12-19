@@ -234,6 +234,8 @@ export type Region = {
   postal_code: string | null;
   has_children: boolean;
   required_depth: number | null;
+  /** Calling code, digits only (`"62"`). Set only on countries. */
+  calling_code?: string | null;
 };
 
 /** The orders the list offers; `-` in front is descending. */

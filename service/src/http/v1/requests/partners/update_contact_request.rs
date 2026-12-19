@@ -5,7 +5,8 @@ use zerpto_core::http::nullable::Nullable;
 
 use super::{
     check_contact_role::check_contact_role, check_nullable_email::check_nullable_email,
-    check_required_text::check_required_text, clean_nullable::clean_nullable,
+    check_nullable_phone::check_nullable_phone, check_required_text::check_required_text,
+    clean_nullable::clean_nullable,
 };
 use crate::models::partner_contacts::{ContactChanges, ContactRole};
 
@@ -23,6 +24,7 @@ pub struct UpdateContactRequest {
     #[serde(default)]
     #[ts(optional, type = "string | null")]
     pub email: Nullable<String>,
+    #[validate(custom(function = "check_nullable_phone"))]
     #[serde(default)]
     #[ts(optional, type = "string | null")]
     pub phone: Nullable<String>,

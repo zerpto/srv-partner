@@ -22,6 +22,7 @@ mod lookup_and_counts;
 mod needs_a_token;
 mod owner;
 mod permissions;
+mod phone;
 mod restore;
 mod update;
 mod validation;

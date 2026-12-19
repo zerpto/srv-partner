@@ -303,6 +303,11 @@ export function createClient(apiFetch: ExtensionApiFetch) {
       return result.ok ? { ok: true, data: result.data.data } : result;
     },
 
+    /** GET /v1/ref/regions (reference-data): every country, all pages (the phone picker). */
+    countries(signal?: AbortSignal): Promise<ApiResult<Region[]>> {
+      return allPages<Region>("/v1/ref/regions", {}, signal);
+    },
+
     /** GET /v1/ref/regions/{id} with its parents, to restore a saved address. */
     async region(id: string, signal?: AbortSignal): Promise<ApiResult<Region>> {
       const query = new URLSearchParams({ include: "parent.parent.parent.parent" });

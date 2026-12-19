@@ -145,7 +145,7 @@ What this service needs from other services.
 | `POST /v1/partner/customers`, `POST /v1/partner/vendors`; both `PATCH`es when `address` is sent | Reference-data | gRPC `zerpto.referencedata.v1` `Regions/ResolveAddress` (`src/grpc/regions/`, `REFERENCE_DATA_GRPC_URL`) | Check the address `region_id` (`unknown_region`, `region_required`, `region_too_shallow`, `country_required`) and fill in the region fields. Fails closed (`503 reference_data_unavailable`) | Wired here. `srv.reference-data` registers the server |
 | `DELETE /v1/partner/customers/{id}` | Invoicing | gRPC `zerpto.invoicing.v1` `OpenDocuments/CountOpenInvoices` (`src/grpc/open_documents/`, `INVOICING_GRPC_URL`) | Refuse to archive a customer with unpaid or draft invoices (`customer_has_open_invoices`, `409`) | **Stub**: the client is written and tested against a stand-in, but invoicing does not serve it yet. With `INVOICING_GRPC_URL` empty the check is skipped (warning logged) and the customer is archived; once set, an unreachable invoicing refuses the archive (`503 invoicing_unavailable`) |
 | `DELETE /v1/partner/vendors/{id}` | Invoicing | gRPC `zerpto.invoicing.v1` `OpenDocuments/CountOpenBills` (same module and variable) | Refuse to archive a vendor with unpaid or draft bills (`vendor_has_open_bills`, `409`) | **Stub**, as above |
-| Create and edit forms (`../federation`) | Reference-data | REST through the host: `GET /v1/ref/regions`, `GET /v1/ref/regions/{id}` | Address pickers (country down to village) and restoring a saved address | Wired (federated screens). If the list cannot be read, the address levels are typed |
+| Create and edit forms (`../federation`) | Reference-data | REST through the host: `GET /v1/ref/regions`, `GET /v1/ref/regions/{id}` | Address pickers (country down to village), restoring a saved address, and the country list with `calling_code` for the phone picker (needs reference-data's `calling_code` on `Region`) | Wired (federated screens). If the list cannot be read, the address levels are typed and the phone picker is off |
 | Customer edit and create forms, view pages (`../federation`) | IAM | REST through the host: `GET /v1/iam/users` (needs `iam.users.read`) | Salesperson picker; the names of the salesperson, `created_by` and `updated_by` on the view page (this service returns `usr-` ids only: IAM has no gRPC call that names a user for it) | Wired (federated screens). Without access the field is disabled and the saved id is kept, and the view page shows dates and `—` without names |
 | Create and edit forms, vendor list (`../federation`) | IAM | REST through the host: `GET /v1/iam/tenant` | Base currency of the credit limit | Wired (federated screens). Without an answer amounts show without a currency |
 | Vendor create and edit forms (`../federation`) | Accounting | REST through the host: `GET /v1/accounting/accounts?type=expense\|liability` (needs `accounting.accounts.read`) | Expense and payable account pickers (`default_expense_account_id`, `default_payable_account_id`) | Wired (federated screens). Without access the fields are disabled and the saved ids are kept |
@@ -237,6 +237,17 @@ cargo loco task categories:seed all:true           # every tenant with a busines
 ```
 
 It uses the same marker, so running it again is harmless, and it logs how many tenants it seeded and skipped.
+
+## Phone numbers
+
+A phone number (customer, vendor and contact) is E.164: `+`, the country calling code and the digits, no spaces, 8 to
+15 digits in all (`^\+[1-9][0-9]{7,14}$`). The rule is one function, `models::phone_number::is_e164`, used by
+`check_phone` (create and contact bodies) and `check_nullable_phone` (PATCH bodies). A bad value is refused with `422`
+`invalid_phone` on `field: phone`; it is never fixed silently. A blank value is stored as none.
+
+A `PATCH` that does not send `phone` is not validated for it, so a number saved before the rule keeps its old format.
+Old numbers stay as saved until their record is edited (the federated form splits the value and sends E.164 on save).
+There is no task that rewrites them.
 
 ## gRPC served
 

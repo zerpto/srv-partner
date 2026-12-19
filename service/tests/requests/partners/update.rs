@@ -20,7 +20,7 @@ async fn update_changes_only_the_fields_sent() {
                 &request,
                 kind,
                 token,
-                json!({"code": "V-1", "name": "Toko Maju", "email": "a@b.co", "phone": "0812", "tax_id": NPWP, "payment_terms_days": 30}),
+                json!({"code": "V-1", "name": "Toko Maju", "email": "a@b.co", "phone": "+6281234567890", "tax_id": NPWP, "payment_terms_days": 30}),
             )
             .await;
             let path = format!("{}/{}", kind.path, partner["id"].as_str().unwrap());

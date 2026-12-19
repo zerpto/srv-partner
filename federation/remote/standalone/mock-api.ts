@@ -7,6 +7,7 @@ import type {
   PartnerInput,
   PartnerKind,
   PartnerStatus,
+  Region,
   User,
   VendorAttachment,
   VendorBankAccountInput,
@@ -27,6 +28,25 @@ const pagination = {
   next: null,
   last: "",
 };
+
+/** The countries the phone picker offers (the platform sends them with `calling_code`). */
+const countries: Region[] = [
+  ["ID", "Indonesia", "62"],
+  ["SG", "Singapore", "65"],
+  ["MY", "Malaysia", "60"],
+  ["US", "United States", "1"],
+].map(([code, name, calling], index) => ({
+  id: `reg-0192f3a0-0000-7000-8000-00000000000${index}`,
+  parent: null,
+  depth: 0,
+  level_label: "Country",
+  code,
+  name,
+  postal_code: null,
+  has_children: false,
+  required_depth: null,
+  calling_code: calling,
+}));
 
 const customer: Partner = {
   id: "cus-0191a8c2-7b3e-7c1d-9a52-4f6e8d2b1c07",
@@ -57,7 +77,7 @@ const customer: Partner = {
       name: "Rina Wulandari",
       role: "finance",
       email: "rina@majujaya.example",
-      phone: "+62 21 5790 1240",
+      phone: "+622157901240",
       primary: true,
     },
   ],
@@ -289,8 +309,8 @@ const documents: Record<string, Record<string, unknown>[]> = {
 
 /**
  * Stands in for the platform API with a little canned data: one customer, one vendor, their
- * categories, one user and two accounts, their documents in other services, logos and vendor files. Writes change them until the page is reloaded; regions
- * answer `404`, so the address levels are typed.
+ * categories, one user and two accounts, their documents in other services, logos and vendor files. Writes change them until the page is reloaded; countries (no
+ * regions below them: those answer `404`, so the address levels are typed).
  */
 export const mockApiFetch: ExtensionApiFetch = async (path, init) => {
   const method = init?.method ?? "GET";
@@ -309,6 +329,14 @@ export const mockApiFetch: ExtensionApiFetch = async (path, init) => {
     const type = searchParams.get("type");
     const data = categories.filter((category) => category.type === type);
     return json({ data, meta: { pagination } });
+  }
+  if (
+    method === "GET" &&
+    pathname === "/v1/ref/regions" &&
+    !searchParams.get("parent_id") &&
+    !searchParams.get("q")
+  ) {
+    return json({ data: countries, meta: { pagination } });
   }
   if (method === "GET" && pathname === "/v1/iam/users") {
     return json({ data: users, meta: { pagination } });

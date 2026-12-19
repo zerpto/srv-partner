@@ -1,3 +1,4 @@
+import type { PhoneCountry } from "@zerpto/ui";
 import type {
   ContactRole,
   Partner,
@@ -19,16 +20,16 @@ import {
   sameAddress,
 } from "./address";
 import { sortBankAccounts, sortContacts } from "./entries";
+import { phoneError, phoneParts, type PhoneValue, phoneToApi, samePhone } from "./phone";
 
 /** A row of the contacts table. `id` is null until the API has it. */
-export type ContactRow = {
+export type ContactRow = PhoneValue & {
   /** Stable key of the row on this page. */
   uid: string;
   id: string | null;
   name: string;
   role: ContactRole;
   email: string;
-  phone: string;
   primary: boolean;
 };
 
@@ -43,12 +44,11 @@ export type BankRow = {
 };
 
 /** The fields of the customer and vendor form, as typed. Each kind uses its own part. */
-export type PartyValues = {
+export type PartyValues = PhoneValue & {
   code: string;
   name: string;
   categoryId: string;
   email: string;
-  phone: string;
   website: string;
   taxId: string;
   vatRegistered: boolean;
@@ -82,6 +82,7 @@ export const blankParty = (): PartyValues => ({
   categoryId: "",
   email: "",
   phone: "",
+  phoneCountry: "",
   website: "",
   taxId: "",
   vatRegistered: true,
@@ -106,6 +107,7 @@ export const contactRow = (contact: PartnerContact): ContactRow => ({
   role: contact.role,
   email: contact.email ?? "",
   phone: contact.phone ?? "",
+  phoneCountry: "",
   primary: contact.primary,
 });
 
@@ -125,6 +127,8 @@ export function partnerToValues(partner: Partner): PartyValues {
     categoryId: partner.category_id ?? "",
     email: partner.email ?? "",
     phone: partner.phone ?? "",
+    // Not split here: the countries may not be loaded yet. `phoneParts` splits it when shown.
+    phoneCountry: "",
     website: partner.website ?? "",
     taxId: partner.tax_id ?? "",
     vatRegistered: partner.vat_registered,
@@ -147,7 +151,6 @@ export function partnerToValues(partner: Partner): PartyValues {
 export const digitsOf = (value: string) => value.replace(/\D/g, "");
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const PHONE = /^\+?[0-9 ()-]{6,20}$/;
 const WEBSITE = /^(https?:\/\/)?[\w-]+(\.[\w-]+)+(\/\S*)?$/;
 
 /**
@@ -159,7 +162,11 @@ export function validateParty(
   kind: PartnerKind,
   values: PartyValues,
   t: Messages["validation"],
-  { saved, bankAccounts }: { saved?: PartyValues; bankAccounts: boolean },
+  {
+    saved,
+    bankAccounts,
+    countries,
+  }: { saved?: PartyValues; bankAccounts: boolean; countries: PhoneCountry[] },
 ): PartyErrors {
   const errors: PartyErrors = {};
   const check = (key: string, value: string, pattern: RegExp, message: string) => {
@@ -168,7 +175,12 @@ export function validateParty(
   if (!values.code.trim()) errors.code = t.codeRequired;
   if (!values.name.trim()) errors.name = t.nameRequired;
   check("email", values.email, EMAIL, t.emailInvalid);
-  check("phone", values.phone, PHONE, t.phoneInvalid);
+  // A number nobody changed is old data and is not checked: it is not sent either.
+  if (!saved || !samePhone(values, saved)) {
+    const { country, number } = phoneParts(values, countries);
+    const problem = phoneError(country, number, countries, t);
+    if (problem) errors.phone = problem;
+  }
   check("website", values.website, WEBSITE, t.websiteInvalid);
   if (values.taxId.trim() && ![15, 16].includes(digitsOf(values.taxId).length)) {
     errors.taxId = t.taxIdInvalid;
@@ -179,7 +191,12 @@ export function validateParty(
     const key = `contacts.${row.uid}`;
     if (!row.name.trim()) errors[`${key}.name`] = t.nameRequired;
     check(`${key}.email`, row.email, EMAIL, t.emailInvalid);
-    check(`${key}.phone`, row.phone, PHONE, t.phoneInvalid);
+    const before = saved?.contacts.find((other) => other.uid === row.uid);
+    if (!before || !samePhone(row, before)) {
+      const { country, number } = phoneParts(row, countries);
+      const problem = phoneError(country, number, countries, t);
+      if (problem) errors[`${key}.phone`] = problem;
+    }
   }
 
   if (kind === "vendors") {
@@ -204,11 +221,11 @@ export function validateParty(
   return errors;
 }
 
-export const contactInput = (row: ContactRow): PartnerContactInput => ({
+export const contactInput = (row: ContactRow, countries: PhoneCountry[]): PartnerContactInput => ({
   name: row.name.trim(),
   role: row.role,
   email: row.email.trim() || null,
-  phone: row.phone.trim() || null,
+  phone: phoneToApi(row, countries),
   primary: row.primary,
 });
 
@@ -220,14 +237,18 @@ export const bankInput = (row: BankRow): VendorBankAccountInput => ({
 });
 
 /** The fields of a record as the API takes them, empty ones as `null`. Contacts not included. */
-function recordFields(kind: PartnerKind, values: PartyValues): PartnerUpdate {
+function recordFields(
+  kind: PartnerKind,
+  values: PartyValues,
+  countries: PhoneCountry[],
+): PartnerUpdate {
   const text = (value: string) => value.trim() || null;
   const shared: PartnerUpdate = {
     code: values.code.trim(),
     name: values.name.trim(),
     category_id: values.categoryId || null,
     email: text(values.email),
-    phone: text(values.phone),
+    phone: phoneToApi(values, countries),
     website: text(values.website),
     tax_id: text(values.taxId),
     vat_registered: values.vatRegistered,
@@ -255,15 +276,18 @@ export function createBody(
   kind: PartnerKind,
   values: PartyValues,
   may: { creditLimit: boolean; bankAccounts: boolean },
+  countries: PhoneCountry[],
 ): PartnerInput {
   const fields = Object.fromEntries(
-    Object.entries(recordFields(kind, values)).filter(([, value]) => value !== null),
+    Object.entries(recordFields(kind, values, countries)).filter(([, value]) => value !== null),
   ) as PartnerInput;
   if (!may.creditLimit) delete fields.credit_limit;
   return {
     ...fields,
     address: addressToBody(values.address),
-    ...(values.contacts.length ? { contacts: values.contacts.map(contactInput) } : {}),
+    ...(values.contacts.length
+      ? { contacts: values.contacts.map((row) => contactInput(row, countries)) }
+      : {}),
     ...(kind === "vendors" && may.bankAccounts && values.bankAccounts.length
       ? { bank_accounts: values.bankAccounts.map(bankInput) }
       : {}),
@@ -279,13 +303,16 @@ export function updateBody(
   values: PartyValues,
   saved: PartyValues,
   may: { creditLimit: boolean },
+  countries: PhoneCountry[],
 ): PartnerUpdate {
-  const before = recordFields(kind, saved);
+  const before = recordFields(kind, saved, countries);
   const update = Object.fromEntries(
-    Object.entries(recordFields(kind, values)).filter(
-      ([key, value]) => value !== before[key as keyof PartnerUpdate],
+    Object.entries(recordFields(kind, values, countries)).filter(
+      ([key, value]) => key !== "phone" && value !== before[key as keyof PartnerUpdate],
     ),
   ) as PartnerUpdate;
+  // An old number nobody touched is not sent, so the API never sees its old format.
+  if (!samePhone(values, saved)) update.phone = phoneToApi(values, countries);
   if (!may.creditLimit) delete update.credit_limit;
   if (!sameAddress(values.address, saved.address)) {
     const address = addressToBody(values.address);

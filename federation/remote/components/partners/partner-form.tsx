@@ -13,6 +13,7 @@ import { setFlash } from "@zerpto/ui/extension-kit";
 import { useEffect, useRef, useState } from "react";
 import type { Partner, PartnerKind } from "../../api/types";
 import { useCategories } from "../../api/use-categories";
+import { useCountries } from "../../api/use-countries";
 import { useClient } from "../../api/use-client";
 import { useErrorMessage } from "../../api/use-error-message";
 import {
@@ -61,6 +62,8 @@ export function PartnerForm({ kind, partner }: { kind: PartnerKind; partner?: Pa
   const td = messages.detail;
   const tc = messages.common;
   const client = useClient();
+  // One list for the main phone and every contact row.
+  const { countries } = useCountries();
   const errorMessage = useErrorMessage();
   const may = {
     creditLimit: canManageCreditLimit(permissions),
@@ -97,6 +100,7 @@ export function PartnerForm({ kind, partner }: { kind: PartnerKind; partner?: Pa
     validateParty(kind, values, messages.validation, {
       saved: isNew ? undefined : saved,
       bankAccounts: may.bankAccounts,
+      countries,
     });
   const errors: PartyErrors = { ...(submitted ? validate() : {}), ...serverErrors };
 
@@ -174,7 +178,7 @@ export function PartnerForm({ kind, partner }: { kind: PartnerKind; partner?: Pa
   }
 
   async function create() {
-    const result = await client.create(kind, createBody(kind, values, may), key);
+    const result = await client.create(kind, createBody(kind, values, may, countries), key);
     if (!result.ok) {
       if (shouldRotateIdempotencyKey(result)) setKey(newIdempotencyKey());
       if (result.status === 409) {
@@ -206,7 +210,7 @@ export function PartnerForm({ kind, partner }: { kind: PartnerKind; partner?: Pa
 
   async function update(current: Partner) {
     // The record first: when it is refused, nothing at all is written.
-    const body = updateBody(kind, values, saved, may);
+    const body = updateBody(kind, values, saved, may, countries);
     let next = current;
     const changed = Object.keys(body).length > 0;
     if (changed) {
@@ -233,6 +237,7 @@ export function PartnerForm({ kind, partner }: { kind: PartnerKind; partner?: Pa
       rowKeys.current,
       values.contacts,
       saved.contacts,
+      countries,
     );
     const banks =
       kind === "vendors" && may.bankAccounts
@@ -336,7 +341,7 @@ export function PartnerForm({ kind, partner }: { kind: PartnerKind; partner?: Pa
   });
 
   const limit = values.creditLimit.trim();
-  const cards = { values, errors, set };
+  const cards = { values, errors, set, countries };
 
   const alerts = (
     <>

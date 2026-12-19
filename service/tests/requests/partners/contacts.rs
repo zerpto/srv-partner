@@ -44,7 +44,7 @@ async fn contacts_are_added_changed_and_removed() {
             let path = format!("{one}/contacts");
 
             // A new primary one takes over; a retry adds nothing.
-            let body = json!({"name": "Citra", "role": "sales", "phone": "0812", "primary": true});
+            let body = json!({"name": "Citra", "role": "sales", "phone": "+6281234567890", "primary": true});
             let (status, citra) =
                 call(&request, "POST", &path, token, Some(body.clone()), Some("c-1")).await;
             assert_eq!(status, 201, "{citra}");
