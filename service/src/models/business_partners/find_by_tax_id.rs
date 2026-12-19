@@ -1,5 +1,5 @@
 use loco_rs::prelude::*;
-use sea_orm::sea_query::Expr;
+use sea_orm::sea_query::{Expr, ExprTrait};
 
 use super::PartnerKind;
 use crate::models::_entities::business_partners::{Column, Entity, Model};
@@ -27,10 +27,7 @@ impl Model {
         let mut query = Entity::find()
             .filter(Column::TenantId.eq(tenant_id))
             .filter(Column::Kind.eq(kind.as_str()))
-            .filter(Expr::cust_with_values(
-                "regexp_replace(tax_id, '[^0-9]', '', 'g') = ?",
-                [digits],
-            ));
+            .filter(Expr::cust("regexp_replace(tax_id, '[^0-9]', '', 'g')").eq(digits));
         if let Some(id) = except {
             query = query.filter(Column::Id.ne(id));
         }

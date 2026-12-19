@@ -25,6 +25,7 @@ use crate::{
     http,
     initializers::grpc::GrpcServer,
     models::{business_partners, partner_bank_accounts, partner_categories, partner_contacts},
+    tasks::SeedCategories,
     workers::downloader::DownloadWorker,
 };
 
@@ -82,6 +83,7 @@ impl Hooks for App {
     fn register_tasks(tasks: &mut Tasks) {
         // tasks-inject (do not remove)
         tasks.register(OutboxCleanup);
+        tasks.register(SeedCategories);
     }
     async fn truncate(ctx: &AppContext) -> Result<()> {
         truncate_table(&ctx.db, outbox::Entity).await?;

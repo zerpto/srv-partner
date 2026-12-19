@@ -81,7 +81,7 @@ export function PartnerView({ kind, loaded }: { kind: PartnerKind; loaded: Partn
               {tc.edit}
             </TextLink>
           )}
-          
+
           {!archived && canCreateOrder(permissions, kind) && (
             <TextLink href={newOrderPath(kind, partner.id)} variant="secondary">
               <PlusIcon aria-hidden="true" className="size-4" />

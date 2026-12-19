@@ -2,3 +2,7 @@
 //!
 //! A task can also run on a schedule: see `scheduler:` in `config/*.yaml`.
 //! `outbox:cleanup` comes from `zerpto_core::events::cleanup`.
+
+mod seed_categories;
+
+pub use seed_categories::SeedCategories;

@@ -11,7 +11,10 @@ mod list;
 mod model;
 mod name_taken;
 mod rename;
+mod seed_defaults;
+mod seed_outcome;
 
 pub use error::CategoryError;
+pub use seed_outcome::SeedOutcome;
 
 pub use super::_entities::partner_categories::{ActiveModel, Column, Entity, Model};
